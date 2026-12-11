@@ -84,3 +84,34 @@ document.addEventListener("keydown", (event) => {
     if (toggle.getClientRects().length) toggle.focus();
   }
 });
+
+const themeButton = document.querySelector(".theme-toggle");
+const themeIcon = themeButton.querySelector("span");
+const themeStorageKey = "instituto-ibm-theme";
+
+function applyTheme(theme) {
+  const isDark = theme === "dark";
+  document.documentElement.dataset.theme = theme;
+  themeButton.setAttribute("aria-pressed", String(isDark));
+  themeIcon.textContent = isDark ? "☀" : "☾";
+}
+
+let savedTheme;
+try {
+  savedTheme = localStorage.getItem(themeStorageKey);
+} catch {
+  // The theme button still works when storage is unavailable.
+}
+const systemTheme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+applyTheme(savedTheme === "dark" || savedTheme === "light" ? savedTheme : systemTheme);
+themeButton.hidden = false;
+
+themeButton.addEventListener("click", () => {
+  const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  applyTheme(theme);
+  try {
+    localStorage.setItem(themeStorageKey, theme);
+  } catch {
+    // Keep the selected theme for the current page.
+  }
+});
