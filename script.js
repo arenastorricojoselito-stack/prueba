@@ -117,38 +117,120 @@ themeButton.addEventListener("click", () => {
 });
 
 const carousel = document.querySelector(".carousel");
-const slides = [...carousel.querySelectorAll(".carousel-slide")];
+const gallery = carousel.querySelector(".carousel-slides");
+const slides = [...gallery.querySelectorAll(".carousel-slide")];
 const dotsContainer = carousel.querySelector(".carousel-dots");
+const playback = carousel.querySelector(".carousel-playback");
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 let currentSlide = 0;
+let playing = !reducedMotion.matches;
+let hovering = false;
+let swipeStart;
 
-const dots = slides.map((slide, index) => {
+const dots = slides.map((_, index) => {
   const dot = document.createElement("button");
   dot.type = "button";
   dot.className = "carousel-dot";
   dot.setAttribute("aria-label", `Mostrar imagen ${index + 1} de ${slides.length}`);
   dot.setAttribute("aria-controls", "galeria");
-  dot.addEventListener("click", () => showSlide(index));
+  const progress = document.createElement("span");
+  progress.className = "carousel-progress";
+  progress.setAttribute("aria-hidden", "true");
+  progress.append(document.createElement("span"));
+  dot.append(progress);
+  dot.addEventListener("click", () => navigateTo(index));
   dotsContainer.append(dot);
   return dot;
 });
 
 function showSlide(index) {
-  const nextIndex = (index + slides.length) % slides.length;
-  slides[currentSlide].hidden = true;
-  dots[currentSlide].removeAttribute("aria-current");
-  slides[nextIndex].hidden = false;
-  dots[nextIndex].setAttribute("aria-current", "true");
-  currentSlide = nextIndex;
+  currentSlide = (index + slides.length) % slides.length;
+  slides.forEach((slide, slideIndex) => {
+    const active = slideIndex === currentSlide;
+    slide.classList.toggle("is-active", active);
+    slide.setAttribute("aria-hidden", String(!active));
+    if (active) {
+      dots[slideIndex].setAttribute("aria-current", "true");
+    } else {
+      dots[slideIndex].removeAttribute("aria-current");
+    }
+  });
 }
 
-carousel.querySelector(".carousel-previous").addEventListener("click", () => showSlide(currentSlide - 1));
-carousel.querySelector(".carousel-next").addEventListener("click", () => showSlide(currentSlide + 1));
+function updateSuspension() {
+  carousel.classList.toggle("is-suspended", hovering || document.hidden);
+}
+
+function setPlayback(enabled) {
+  playing = enabled;
+  carousel.classList.toggle("is-playing", playing);
+  gallery.setAttribute("aria-live", playing ? "off" : "polite");
+  playback.setAttribute("aria-label", playing ? "Pausar carrusel" : "Reproducir carrusel");
+  playback.firstElementChild.textContent = playing ? "Ⅱ" : "▶";
+}
+
+function navigateTo(index) {
+  setPlayback(false);
+  showSlide(index);
+}
+
+playback.addEventListener("click", () => {
+  hovering = false;
+  updateSuspension();
+  setPlayback(!playing);
+});
+
+dotsContainer.addEventListener("animationend", (event) => {
+  if (playing && event.animationName === "carousel-progress" && dots[currentSlide].contains(event.target)) {
+    showSlide(currentSlide + 1);
+  }
+});
+
+carousel.querySelector(".carousel-previous").addEventListener("click", () => navigateTo(currentSlide - 1));
+carousel.querySelector(".carousel-next").addEventListener("click", () => navigateTo(currentSlide + 1));
 carousel.addEventListener("keydown", (event) => {
   if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
     event.preventDefault();
-    showSlide(currentSlide + (event.key === "ArrowLeft" ? -1 : 1));
+    navigateTo(currentSlide + (event.key === "ArrowLeft" ? -1 : 1));
+  }
+});
+carousel.addEventListener("focusin", (event) => {
+  if (event.target !== playback) setPlayback(false);
+});
+carousel.addEventListener("pointerenter", (event) => {
+  hovering = event.pointerType === "mouse";
+  updateSuspension();
+});
+carousel.addEventListener("pointerleave", () => {
+  hovering = false;
+  updateSuspension();
+});
+document.addEventListener("visibilitychange", updateSuspension);
+reducedMotion.addEventListener("change", (event) => {
+  if (event.matches) setPlayback(false);
+});
+
+gallery.addEventListener("pointerdown", (event) => {
+  if (event.pointerType !== "mouse" && event.isPrimary) {
+    swipeStart = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  }
+});
+gallery.addEventListener("pointercancel", (event) => {
+  if (swipeStart?.id === event.pointerId) swipeStart = undefined;
+});
+gallery.addEventListener("pointerup", (event) => {
+  if (swipeStart?.id !== event.pointerId) return;
+  const horizontal = event.clientX - swipeStart.x;
+  const vertical = event.clientY - swipeStart.y;
+  swipeStart = undefined;
+  if (Math.abs(horizontal) >= 45 && Math.abs(horizontal) > Math.abs(vertical)) {
+    navigateTo(currentSlide + (horizontal < 0 ? 1 : -1));
   }
 });
 
 showSlide(0);
+carousel.classList.add("is-ready");
+slides.forEach((slide) => { slide.hidden = false; });
 carousel.querySelector(".carousel-controls").hidden = false;
+updateSuspension();
+setPlayback(playing);
