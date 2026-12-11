@@ -115,3 +115,40 @@ themeButton.addEventListener("click", () => {
     // Keep the selected theme for the current page.
   }
 });
+
+const carousel = document.querySelector(".carousel");
+const slides = [...carousel.querySelectorAll(".carousel-slide")];
+const dotsContainer = carousel.querySelector(".carousel-dots");
+let currentSlide = 0;
+
+const dots = slides.map((slide, index) => {
+  const dot = document.createElement("button");
+  dot.type = "button";
+  dot.className = "carousel-dot";
+  dot.setAttribute("aria-label", `Mostrar imagen ${index + 1} de ${slides.length}`);
+  dot.setAttribute("aria-controls", "galeria");
+  dot.addEventListener("click", () => showSlide(index));
+  dotsContainer.append(dot);
+  return dot;
+});
+
+function showSlide(index) {
+  const nextIndex = (index + slides.length) % slides.length;
+  slides[currentSlide].hidden = true;
+  dots[currentSlide].removeAttribute("aria-current");
+  slides[nextIndex].hidden = false;
+  dots[nextIndex].setAttribute("aria-current", "true");
+  currentSlide = nextIndex;
+}
+
+carousel.querySelector(".carousel-previous").addEventListener("click", () => showSlide(currentSlide - 1));
+carousel.querySelector(".carousel-next").addEventListener("click", () => showSlide(currentSlide + 1));
+carousel.addEventListener("keydown", (event) => {
+  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    event.preventDefault();
+    showSlide(currentSlide + (event.key === "ArrowLeft" ? -1 : 1));
+  }
+});
+
+showSlide(0);
+carousel.querySelector(".carousel-controls").hidden = false;
